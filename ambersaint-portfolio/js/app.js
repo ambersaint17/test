@@ -303,25 +303,6 @@
     G.fromTo('.foot__halo', { y: -60, rotate: -10, opacity: 0 }, { y: 0, rotate: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: '.foot', start: 'top 70%', end: 'bottom bottom', scrub: 0.8 } });
     G.to('.foot__halo', { yPercent: -18, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut' });
   }
-  /* manifesto: scroll-driven, so it runs even with reduced motion (nothing moves on its own; only the focus changes) */
-  (function () {
-    var man = $('[data-scrub]'); if (!man) return;
-    wrapWords(man);
-    if (!HAS_GSAP) { $$('.w', man).forEach(function (w) { w.style.opacity = 1; w.style.filter = 'none'; }); return; }
-    G.timeline({ scrollTrigger: { trigger: man, start: 'top 24%', end: '+=140%', scrub: 0.6, pin: true, anticipatePin: 1, refreshPriority: 1 } })   // above the archive pin, so it refreshes first and its spacing is counted
-      .to($$('.w', man), { opacity: 1, filter: 'blur(0px)', stagger: 0.04, ease: 'none' });
-  })();
-  function wrapWords(el) {
-    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n;
-    while ((n = walker.nextNode())) nodes.push(n);
-    nodes.forEach(function (t) {
-      var parts = t.textContent.split(/(\s+)/), frag = document.createDocumentFragment();
-      parts.forEach(function (p) { if (!p) return; if (/^\s+$/.test(p)) frag.appendChild(document.createTextNode(p)); else { var s = document.createElement('span'); s.className = 'w'; s.textContent = p; frag.appendChild(s); } });
-      t.parentNode.replaceChild(frag, t);
-    });
-    $$('.inline-av', el).forEach(function (a) { a.classList.add('w'); });
-  }
-
   /* counters */
   function countUp(el) {
     var to = parseFloat(el.getAttribute('data-count')), suf = el.getAttribute('data-suffix') || '';
@@ -721,4 +702,67 @@
 
   /* keep pinned / measured sections correct once images and fonts settle */
   addEventListener('load', function () { if (ST) ST.refresh(); });
+})();
+
+/* js/app.js, part 2: the manifesto. Deliberately separate from everything above (own scope, own try/catch, no GSAP or ScrollTrigger),
+   so it can't be stopped by anything else on the page. The paragraph sticks in place while you scroll through a tall track, and
+   its words come into focus one after another. Runs with reduced motion too: nothing moves by itself, only the focus follows your scroll. */
+(function () {
+  try {
+    var man = document.querySelector('[data-scrub]'); if (!man) return;
+    var words = [];
+    (function wrap(el) {
+      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n;
+      while ((n = walker.nextNode())) nodes.push(n);
+      nodes.forEach(function (t) {
+        var frag = document.createDocumentFragment();
+        t.textContent.split(/(\s+)/).forEach(function (p) {
+          if (!p) return;
+          if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
+          var s = document.createElement('span'); s.className = 'w'; s.textContent = p; frag.appendChild(s); words.push(s);
+        });
+        t.parentNode.replaceChild(frag, t);
+      });
+      Array.prototype.forEach.call(el.querySelectorAll('.inline-av'), function (a) { a.classList.add('w'); words.push(a); });
+    })(man);
+    // keep DOM order (the avatar sits after "I'm")
+    words.sort(function (a, b) { return a.compareDocumentPosition(b) & 4 ? -1 : 1; });
+    var N = words.length; if (!N) return;
+
+    var track = document.createElement('div'); track.className = 'man-track';
+    man.parentNode.insertBefore(track, man); track.appendChild(man); man.classList.add('man-stick');
+    var cur = 0, goal = 0, raf = 0, drawn = -1, stickTop = 0;
+
+    function size() {
+      var vh = window.innerHeight, mh = man.offsetHeight;
+      stickTop = Math.max(84, Math.min(vh * 0.22, (vh - mh) / 2));
+      man.style.top = stickTop + 'px';
+      track.style.height = Math.round(mh + vh * 1.25) + 'px';      // 1.25 screens of scrolling to read it
+      read();
+    }
+    function read() {
+      var r = track.getBoundingClientRect(), dist = Math.max(1, track.offsetHeight - man.offsetHeight);
+      goal = Math.max(0, Math.min(1, (stickTop - r.top) / dist));
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+    function paint(p) {
+      var key = Math.round(p * 1000); if (key === drawn) return; drawn = key;
+      for (var i = 0; i < N; i++) {
+        var l = Math.max(0, Math.min(1, (p - (i / N) * 0.72) / 0.18));   // each word has its own slice of the progress
+        words[i].style.opacity = (0.14 + 0.86 * l).toFixed(3);
+        words[i].style.filter = l >= 1 ? 'none' : 'blur(' + (5 * (1 - l)).toFixed(2) + 'px)';
+      }
+    }
+    function tick() {
+      raf = 0; cur += (goal - cur) * 0.2;
+      if (Math.abs(goal - cur) < 0.0008) cur = goal;
+      paint(cur);
+      if (cur !== goal) raf = requestAnimationFrame(tick);
+    }
+    paint(0); size();
+    window.addEventListener('scroll', read, { passive: true });
+    window.addEventListener('resize', size);
+    window.addEventListener('load', size);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(size);
+  } catch (e) { /* if anything here fails the paragraph simply stays readable */ }
 })();
