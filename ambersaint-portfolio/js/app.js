@@ -85,28 +85,31 @@
     if (innerWidth <= 820) { arTrack.style.removeProperty('--ah'); return; }
     arTrack.style.setProperty('--ah', Math.max(200, arView.clientHeight - 56) + 'px');
   }
-  function setActive(i) {
+  var arLock = -1, arLockT = 0;
+  function setActive(i, force) {
+    if (!force && arLock > -1 && i !== arLock) return;
     if (i === arIdx || !arCards[i]) return;
     var first = arIdx < 0; arIdx = i;
     var c = arCards[i];
     arCards.forEach(function (x, k) { x.classList.toggle('is-active', k === i); });
     $$('button', arStrip).forEach(function (b, k) { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
     odoSet(i + 1);
-    var tEl = $('#arTitle'), yEl = $('#arType'), dEl = $('#arDesc');
-    tEl.textContent = c.getAttribute('data-title'); yEl.textContent = c.getAttribute('data-type'); dEl.textContent = c.getAttribute('data-desc');
+    var tEl = $('#arTitle'), dEl = $('#arDesc');
+    tEl.textContent = c.getAttribute('data-title'); dEl.textContent = c.getAttribute('data-desc');
     if (HAS_GSAP && !REDUCE && !first) {
-      G.fromTo([tEl, yEl], { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'expo.out', overwrite: true });
+      G.fromTo(tEl, { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'expo.out', overwrite: true });
       G.fromTo(dEl, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out', overwrite: true });
     }
   }
   if (arTrack && arStrip) {
     arStrip.innerHTML = arCards.map(function (c, i) {
-      return '<button type="button" role="tab" aria-selected="false" data-i="' + i + '" data-cursor="View"><img src="' + c.getAttribute('data-thumb') + '" alt="" loading="lazy"><span><b>' + esc(c.getAttribute('data-title')) + '</b><small class="mono">' + ('0' + (i + 1)).slice(-2) + ' · ' + esc(c.getAttribute('data-type')) + '</small></span></button>';
+      return '<button type="button" role="tab" aria-selected="false" data-i="' + i + '" data-cursor="View"><img src="' + c.getAttribute('data-thumb') + '" alt="" loading="lazy"><span><b>' + esc(c.getAttribute('data-title')) + '</b></span></button>';
     }).join('');
     setActive(0);
     arStrip.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var i = +b.getAttribute('data-i');
+      arLock = i; setActive(i, true); clearTimeout(arLockT); arLockT = setTimeout(function () { arLock = -1; }, 2200);
       if (arST) {
         var dist = Math.max(1, arTrack.scrollWidth - arView.clientWidth), p = Math.min(1, arCards[i].offsetLeft / dist);
         var y = arST.start + p * (arST.end - arST.start) + 2;
@@ -293,14 +296,6 @@
       if (inner) tl.fromTo(inner, { scale: 1.25 }, { scale: 1, duration: 1.8, ease: 'expo.out', clearProps: 'scale' }, d + 0.15);
     });
     G.from('.dw', { opacity: 0, y: 60, rotateX: 8, transformPerspective: 1200, duration: 1.4, ease: 'expo.out', scrollTrigger: { trigger: '.dw', start: 'top 85%' } });
-
-    // the manifesto resolves out of the noise as you read it
-    var man = $('[data-scrub]');
-    if (man) {
-      wrapWords(man);
-      G.timeline({ scrollTrigger: { trigger: man, start: 'top 24%', end: '+=140%', scrub: 0.6, pin: true, anticipatePin: 1 } })
-        .to($$('.w', man), { opacity: 1, filter: 'blur(0px)', stagger: 0.04, ease: 'none' });
-    }
     // Tower title gets heavier width as it arrives
     G.fromTo('.tower__title', { fontStretch: '75%' }, { fontStretch: '125%', ease: 'none', scrollTrigger: { trigger: '.tower__hero', start: 'top 95%', end: 'top 35%', scrub: 0.8 } });
     // footer wordmark rises, halo floats
@@ -308,6 +303,14 @@
     G.fromTo('.foot__halo', { y: -60, rotate: -10, opacity: 0 }, { y: 0, rotate: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: '.foot', start: 'top 70%', end: 'bottom bottom', scrub: 0.8 } });
     G.to('.foot__halo', { yPercent: -18, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut' });
   }
+  /* manifesto: scroll-driven, so it runs even with reduced motion (nothing moves on its own; only the focus changes) */
+  (function () {
+    var man = $('[data-scrub]'); if (!man) return;
+    wrapWords(man);
+    if (!HAS_GSAP) { $$('.w', man).forEach(function (w) { w.style.opacity = 1; w.style.filter = 'none'; }); return; }
+    G.timeline({ scrollTrigger: { trigger: man, start: 'top 24%', end: '+=140%', scrub: 0.6, pin: true, anticipatePin: 1, refreshPriority: 1 } })   // above the archive pin, so it refreshes first and its spacing is counted
+      .to($$('.w', man), { opacity: 1, filter: 'blur(0px)', stagger: 0.04, ease: 'none' });
+  })();
   function wrapWords(el) {
     var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n;
     while ((n = walker.nextNode())) nodes.push(n);
