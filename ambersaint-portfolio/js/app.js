@@ -298,7 +298,8 @@
     var man = $('[data-scrub]');
     if (man) {
       wrapWords(man);
-      G.to($$('.w', man), { opacity: 1, filter: 'blur(0px)', stagger: 0.04, ease: 'none', scrollTrigger: { trigger: man, start: 'top 80%', end: 'bottom 45%', scrub: 0.6 } });
+      G.timeline({ scrollTrigger: { trigger: man, start: 'top 24%', end: '+=140%', scrub: 0.6, pin: true, anticipatePin: 1 } })
+        .to($$('.w', man), { opacity: 1, filter: 'blur(0px)', stagger: 0.04, ease: 'none' });
     }
     // Tower title gets heavier width as it arrives
     G.fromTo('.tower__title', { fontStretch: '75%' }, { fontStretch: '125%', ease: 'none', scrollTrigger: { trigger: '.tower__hero', start: 'top 95%', end: 'top 35%', scrub: 0.8 } });
@@ -361,7 +362,6 @@
       var mem = s.members ? fmt(s.members) + '<small class="mono">members</small>' : (s.codes.length ? '<span class="mono">—</span>' : '<small class="mono">Private</small>');
       var ico = s.icon ? '<img src="' + esc(s.icon) + '" alt="" loading="lazy" data-rm>' : '';
       return '<' + tag + ' class="irow' + (href ? '' : ' irow--int') + '" role="row" data-i="' + i + '"' + attrs + '>' +
-        '<span class="irow__n mono" role="cell">' + ('0' + (i + 1)).slice(-2) + '</span>' +
         '<span class="irow__name" role="cell"><span class="irow__ico">' + ico + '<span class="irow__ini">' + (ico ? '' : initials(s.name)) + '</span></span><span>' + s.name + '</span></span>' +
         '<span class="irow__role" role="cell">' + esc(s.role) + '</span>' +
         '<span class="irow__mem" role="cell">' + mem + '</span>' +
@@ -411,7 +411,7 @@
   if (ownedEl && window.O) {
     ownedEl.innerHTML = window.O.map(function (o, i) {
       return '<article class="plate' + (o[4] === 'Archived' ? ' plate--dim' : '') + '" data-i="' + i + '">' +
-        '<div class="plate__top mono"><span>O/' + ('0' + (i + 1)).slice(-2) + '</span><span class="tag">' + esc(o[4]) + '</span></div>' +
+        '<div class="plate__top"><span class="tag mono">' + esc(o[4]) + '</span></div>' +
         '<div class="plate__logo">' + initials(o[0]) + '</div>' +
         '<h3>' + esc(o[0]) + '</h3><p>' + esc(o[1]) + '</p>' +
         '<div class="plate__foot mono"><span class="plate__n">' + esc(o[3] || '') + '</span>' + (o[2] ? '<a href="' + INVITE + o[2] + '" target="_blank" rel="noopener" data-cursor="Join" data-ev="invite_owned">Join ↗</a>' : '') + '</div></article>';
@@ -421,18 +421,6 @@
       if (HAS_LOGO(o[0])) setImg('/assets/logos/' + slug(o[0]) + '.png');
       if (o[2]) onVisible(p, function () { invite(o[2]).then(function (d) { if (!d) return; if (d.approximate_member_count) $('.plate__n', p).textContent = d.approximate_member_count.toLocaleString('en-US') + ' members'; var ic = guildIcon(d, 256); if (ic && !$('img', logo)) setImg(ic); }); });
     });
-  }
-
-  /* ================================================================ studio band */
-  var band = $('.band__track');
-  if (band && HAS_GSAP && !REDUCE) {
-    var bx = 0, vel = 0;
-    G.ticker.add(function () {
-      var half = band.scrollWidth / 2; if (!half) return;
-      bx -= 0.6 + Math.abs(vel) * 0.004; if (bx <= -half) bx += half;
-      band.style.transform = 'translate3d(' + bx + 'px,0,0)'; vel *= 0.92;
-    });
-    if (lenis) lenis.on('scroll', function (l) { vel = l.velocity * 40; });
   }
 
   /* ================================================================ 06 Tower: Discord preview */
@@ -595,9 +583,8 @@
     function art(a) { var i = a.assets && a.assets.large_image; if (!i) return ''; if (i.indexOf('mp:external/') === 0) return 'https://media.discordapp.net/external/' + i.slice(12); if (i.indexOf('mp:') === 0) return 'https://media.discordapp.net/' + i.slice(3); if (a.application_id && /^\d+$/.test(i)) return 'https://cdn.discordapp.com/app-assets/' + a.application_id + '/' + i + '.png'; return ''; }
     function render(d) {
       var st = d.discord_status || 'offline', acts = d.activities || [], u = d.discord_user;
-      dot.className = 's-' + st; navDots.forEach(function (n) { n.className = 'pulse s-' + st; });
+      dot.className = 'idcard__dot s-' + st; navDots.forEach(function (n) { n.className = 'pulse s-' + st; });
       var cs = acts.filter(function (a) { return a.type === 4; })[0];
-      sub.textContent = cs && cs.state ? ((cs.emoji && !cs.emoji.id ? cs.emoji.name + ' ' : '') + cs.state) : LAB[st];
       var a = null;
       if (d.listening_to_spotify && d.spotify) a = { k: 'Listening to Spotify', t: d.spotify.song, s: 'by ' + String(d.spotify.artist || '').split(';').join(', '), img: d.spotify.album_art_url };
       else { var o = acts.filter(function (x) { return x.type !== 4; })[0]; if (o) a = { k: (VERB[o.type] || 'Playing') + (o.details ? ' ' + o.name : ''), t: o.details || o.name, s: o.state || '', img: art(o) }; }
@@ -605,7 +592,7 @@
       act.hidden = false; $('#prKind').textContent = a.k; $('#prTitle').textContent = a.t || ''; $('#prState').textContent = a.s || '';
       var im = $('#prImg'); if (a.img) { im.src = a.img; im.hidden = false; } else im.hidden = true;
     }
-    function load() { if (document.hidden) return; fetch('https://api.lanyard.rest/v1/users/' + DISCORD_ID).then(function (r) { return r.json(); }).then(function (j) { if (j && j.success) render(j.data); else sub.textContent = 'Usually online daily'; }).catch(function () { sub.textContent = 'Usually online daily'; }); }
+    function load() { if (document.hidden) return; fetch('https://api.lanyard.rest/v1/users/' + DISCORD_ID).then(function (r) { return r.json(); }).then(function (j) { if (j && j.success) render(j.data); }).catch(function () { }); }
     if (dot) { load(); setInterval(load, 30000); }
   })();
 
@@ -633,8 +620,8 @@
   /* ================================================================ command palette (Ctrl/Cmd + K) */
   var cmd = $('#cmd'), cmdQ = $('#cmdQ'), cmdList = $('#cmdList'), sel = 0, shownItems = [];
   var ITEMS = [
-    ['Profile', 'Jump', function () { scrollTo('#profile'); }], ['Capabilities', 'Jump', function () { scrollTo('#capabilities'); }], ['How I work', 'Jump', function () { scrollTo('#process'); }],
-    ['Where I lead', 'Jump', function () { scrollTo('#work'); }], ['What I own', 'Jump', function () { scrollTo('#owned'); }], ['Tower, case study', 'Jump', function () { scrollTo('#bots'); }],
+    ['Profile', 'Jump', function () { scrollTo('#profile'); }], ['Where I lead', 'Jump', function () { scrollTo('#work'); }], ['What I own', 'Jump', function () { scrollTo('#owned'); }],
+    ['Capabilities', 'Jump', function () { scrollTo('#capabilities'); }], ['How I work', 'Jump', function () { scrollTo('#process'); }], ['Tower, case study', 'Jump', function () { scrollTo('#bots'); }],
     ['The archive: builds, models, systems', 'Jump', function () { scrollTo('#worlds'); }], ['Questions', 'Jump', function () { scrollTo('#faq'); }], ['Contact', 'Jump', function () { scrollTo('#contact'); }], ['Back to top', 'Jump', function () { scrollTo(0); }],
     ['Copy Discord username', 'Copy', function () { copy('amber_saint17', function () { toast('Copied amber_saint17'); }); }],
     ['Message me on Discord', 'Open', function () { window.open('https://discord.com/users/' + DISCORD_ID, '_blank', 'noopener'); }],
@@ -694,7 +681,7 @@
     r.innerHTML = text.split('').map(function (ch, i) { return ch === ' ' ? '<span class="sp" style="--i:' + i + '" data-c=" ">&nbsp;</span>' : '<span style="--i:' + i + '" data-c="' + esc(ch) + '">' + esc(ch) + '</span>'; }).join('');
     t.parentNode.insertBefore(sr, t); t.parentNode.replaceChild(r, t);
   }
-  if (!REDUCE && FINE) $$('.menu__list a, .bar__lbl, .hero__links a, .btn > span, .foot__cols a, .links a b, .setup b, .foot__top a, .presence__foot, .idcard__foot').forEach(roll);
+  if (!REDUCE && FINE) $$('.menu__list a, .bar__lbl, .hero__links a, .btn > span, .links a b, .setup b, .foot__top a').forEach(roll);
 
   /* ================================================================ magnetic buttons */
   if (!REDUCE && FINE && HAS_GSAP) $$('.bar__btn, .btn, .bar__brand').forEach(function (el) {

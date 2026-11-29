@@ -17,7 +17,6 @@
   var state = { show: 0, showT: 0, cx: 0, cy: 0, tx: 0, ty: 0, rx: 0, tilt: 0.34, tiltT: 0.34, rot: -0.15, rotT: -0.15, lx: 0, ly: 0, scroll: 0 };
   var base = { cx: 0, cy: 0, rx: 0 };
   var bg = [11 / 255, 9 / 255, 7 / 255], bgT = bg.slice();
-  var tiltEl = document.getElementById('haloTilt'), rotEl = document.getElementById('haloRot'), frame = 0;
 
   var VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
   var FS = [
@@ -174,27 +173,23 @@
     if (!visible) return;
     var dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
     var t = (now - t0) / 1000, k = 1 - Math.pow(0.0015, dt), k2 = 1 - Math.pow(0.02, dt);
-    var sc = Math.min(1.2, state.scroll);
+    var sc = Math.min(1.2, state.scroll), p = Math.min(1, sc), e = p * p * (3 - 2 * p);   // e: eased 0..1 over the hand-off to the profile sheet
     // follow the cursor a little, bob gently, and rise "above" as you scroll
     state.tx = base.cx + mouse.x * base.rx * 0.12;
-    state.ty = base.cy + mouse.y * base.rx * 0.06 + (reduce ? 0 : Math.sin(t * 0.7) * 6 * DPR) + sc * H * 0.32;
-    state.tiltT = 0.34 + mouse.y * 0.07 - sc * 0.12;
-    state.rotT = -0.15 + mouse.x * 0.09 + sc * 0.25;
+    state.ty = base.cy + mouse.y * base.rx * 0.06 + (reduce ? 0 : Math.sin(t * 0.7) * 6 * DPR) + e * H * 0.4;
+    state.tiltT = 0.34 + mouse.y * 0.07 * (1 - e) - e * 0.31;      // turns edge-on...
+    state.rotT = -0.15 + mouse.x * 0.09 * (1 - e) + e * 0.15;     // ...and levels out like a horizon
     state.cx += (state.tx - state.cx) * k; state.cy += (state.ty - state.cy) * k;
     state.tilt += (state.tiltT - state.tilt) * k; state.rot += (state.rotT - state.rot) * k;
     state.lx += (mouse.x - state.lx) * k2; state.ly += (mouse.y - state.ly) * k2;
     state.show += (state.showT - state.show) * (1 - Math.pow(0.04, dt));
     for (var i = 0; i < 3; i++) bg[i] += (bgT[i] - bg[i]) * k2;
-    var rx = base.rx * (1 + sc * 0.18) * (0.86 + 0.14 * state.show);
+    var rx = base.rx * (1 + e * 0.95) * (0.86 + 0.14 * state.show);   // widens as it thins
     gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uTime, reduce ? 4 : t);
     gl.uniform2f(U.uC, state.cx, state.cy); gl.uniform2f(U.uAB, rx, rx * state.tilt);
-    gl.uniform1f(U.uR, rx * 0.082); gl.uniform1f(U.uRot, state.rot); gl.uniform2f(U.uL, state.lx, state.ly);
+    gl.uniform1f(U.uR, rx * 0.082 * (1 - e * 0.5)); gl.uniform1f(U.uRot, state.rot); gl.uniform2f(U.uL, state.lx, state.ly);
     gl.uniform1f(U.uShow, state.show); gl.uniform3f(U.uBg, bg[0], bg[1], bg[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (++frame % 6 === 0 && tiltEl) {
-      tiltEl.textContent = 'tilt ' + state.tilt.toFixed(3);
-      rotEl.textContent = ((((-state.rot * 180 / Math.PI) % 360) + 360) % 360).toFixed(1) + '°';
-    }
   }
 
   function init() {

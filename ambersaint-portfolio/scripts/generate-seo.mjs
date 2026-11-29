@@ -22,7 +22,7 @@ const SITE = {
   roblox: 'https://www.roblox.com/users/7982369047/profile',
   towerRepo: 'https://github.com/ambersaint17/-OPEN-Tower',
   towerVideo: 'https://youtu.be/y-10hRfeIN4',
-  image: 'assets/icons/icon-512.png', ogImage: 'assets/og/og-cover-2611.png',
+  image: 'assets/icons/icon-512.png', ogImage: 'assets/og/og-cover-2611-v2.png',
 };
 
 const strip = (t) => t.replace(/<sup>TM<\/sup>/g, '\u2122').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#8599;/g, '').trim();
@@ -62,13 +62,13 @@ write('index.html', html.replace(re, () => block));
 
 write('llms.txt', `# ${SITE.name}
 
-> ${SITE.name} (also known as ${SITE.handle}) is a project manager, server administrator and Discord bot developer. For more than two years Amber has led staff teams, run marketing and growth and managed communities of up to 50,000 members, reaching 3M+ members across gaming, esports, Star Wars and tech servers.
+> ${SITE.name} (also known as ${SITE.handle}) is a project manager, server administrator and Discord bot developer. For three years Amber has led staff teams, run marketing and growth and managed large communities across gaming, esports, Star Wars and tech, with 10M+ combined members.
 
 ## Key facts
 - Name: ${SITE.name} (Discord username: ${SITE.handle})
 - Roles: Project Manager, Server Administrator, Discord Bot Developer
-- Experience: 2+ years of concurrent community management and bot making
-- Reach: 3M+ members across the communities contributed to
+- Experience: 3 years of concurrent community management and bot making
+- Reach: 10M+ combined members across the communities contributed to
 - Built: Tower, an open-source Discord bot (MIT license) with 30+ slash commands and 17 modules
 - Also built: 3D models of BB-8 and R2-D2
 - Availability: open for commissions and management roles
