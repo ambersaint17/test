@@ -330,6 +330,7 @@ a:hover .roll>span,button:hover .roll>span,.roll-host:hover .roll>span{transform
 
 /* 05 owned */
 .owned__grid{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--gap)}
+@media (min-width:1101px){.owned__grid:has(> :nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}}   /* six cards: 3 + 3, never 5 + 1 */
 .plate{position:relative;display:flex;flex-direction:column;min-height:400px;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden;transition:border-color .4s,transform .6s var(--ease)}
 .plate:hover{border-color:rgba(255,154,31,.6);transform:translateY(-6px)}
 .plate__top{display:flex;justify-content:space-between;color:var(--mute)}
